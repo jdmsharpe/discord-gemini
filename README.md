@@ -18,7 +18,7 @@ A Discord bot for Google's Gemini API, built on Pycord 2.0. It provides chat, im
 
 ## Features
 
-- **Chat:** Multi-turn conversations with Gemini 4 Carbon (default; needs a paid API key), 4 Neon, 4 Hydrogen, 4 Argon, 3.8 Flash, 3.6 Flash, 3.5 Flash Lite, 3.1 Pro, 3.1 Flash Lite, 3.0 Flash and 2.5 Pro / Flash / Flash Lite. Messages you send in the channel continue the conversation. Google limits the 2.5 models to API accounts that used them before.
+- **Chat:** Multi-turn conversations with Gemini 4 Carbon (default; needs a paid API key), 4 Neon, 4 Hydrogen, 4 Argon, 3.8 Flash, 3.6 Flash, 3.5 Flash Lite, 3.1 Pro, 3.1 Flash Lite, 3.0 Flash and 2.5 Flash Lite. Messages you send in the channel continue the conversation. Google limits 2.5 Flash Lite to API accounts that used it before.
 - **Attachments:** Text, images, PDFs, audio, video, documents and file URLs, up to 2 GB. On Gemini 4 Carbon / Neon / Hydrogen / Argon, 3.8 / 3.6 Flash and 3.5 Flash Lite, videos and YouTube URLs use agentic video understanding: the model requests only the segments it needs.
 - **Reasoning:** Thinking levels on Gemini 3 and 4, token budgets on Gemini 2.5, with thought summaries in a spoiler. Unsupported combinations are refused before the request is sent.
 - **Built-in tools:** `google_search`, `code_execution`, `google_maps`, `url_context` and `file_search`. Gemini 3 and 4 can combine them with custom functions.
@@ -43,7 +43,7 @@ Start a conversation with a Gemini model.
 - **`system_instruction`:** System prompt.
 - **`model`:** Gemini model (default: Gemini 4 Carbon).
 - **`attachment` / `url`:** A file attachment, or a file URL (Gemini 2.5 and newer).
-- **`temperature` / `top_p` / `frequency_penalty` / `presence_penalty` / `seed`:** Sampling options (`temperature` 0 to 2, `top_p` 0 to 1); Gemini 4 ignores `temperature` and `top_p`.
+- **`temperature` / `top_p` / `seed`:** Sampling options (`temperature` 0 to 2, `top_p` 0 to 1); Gemini 4 ignores `temperature` and `top_p`.
 - **`media_resolution`:** Resolution for image, video and PDF inputs.
 - **`thinking_level`:** `low`, `medium` or `high` on Gemini 3 and 4; `minimal` on some Gemini 3 models and `xhigh` on Gemini 4 Neon and Hydrogen.
 - **`thinking_budget`:** Thinking token budget on Gemini 2.5 (`-1` dynamic, `0` off).
@@ -64,9 +64,9 @@ Generate an image from a prompt, or edit an attached image.
 
 Generate a video from a prompt or an image.
 
-- **`model`:** Gemini Omni 1.2 Flash (default) or Gemini Omni 1.1 Flash.
-- **`resolution`:** `360p`, `720p` (default), `1080p` or `4K`; `360p` and `4K` need Omni 1.2.
-- **`duration`:** 3 to 15 seconds (default 10; at most 10 on Omni 1.1 or with `last_frame`).
+- **`model`:** Gemini Omni 1.2 Flash (default).
+- **`resolution`:** `360p`, `720p` (default), `1080p` or `4K`.
+- **`duration`:** 3 to 15 seconds (default 10; at most 10 with `last_frame`).
 - **`attachment` / `last_frame`:** First-frame and last-frame images; `last_frame` requires `attachment`.
 
 ### `/gemini-tools music`
