@@ -238,8 +238,14 @@ async def handle_new_message_in_conversation(
     cog: "GeminiCog",
     message: Any,
     conversation_wrapper: "Conversation",
+    *,
+    regenerate: bool = False,
 ) -> None:
-    """Handle a new user message inside an existing conversation."""
+    """Handle a new user message inside an existing conversation.
+
+    `regenerate` is true when the Regenerate button re-sends the last message; that
+    request leaves the conversation's seed out so the reply can differ.
+    """
 
     params = conversation_wrapper.params
     history = conversation_wrapper.history
@@ -294,6 +300,8 @@ async def handle_new_message_in_conversation(
             config_args["cached_content"] = params.cache_name
         elif params.system_instruction:
             config_args["system_instruction"] = params.system_instruction
+        if params.seed is not None and not regenerate:
+            config_args["seed"] = params.seed
         if not model_ignores_sampling(params.model):
             if params.temperature is not None:
                 config_args["temperature"] = params.temperature
@@ -530,8 +538,6 @@ async def chat_command(
     prompt: str,
     model: str,
     system_instruction: str | None,
-    frequency_penalty: float | None,
-    presence_penalty: float | None,
     seed: int | None,
     attachment: Attachment | None,
     url: str | None,
@@ -672,10 +678,6 @@ async def chat_command(
         config_args: dict[str, Any] = {"automatic_function_calling": disable_afc(), "store": False}
         if system_instruction is not None:
             config_args["system_instruction"] = system_instruction
-        if frequency_penalty is not None:
-            config_args["frequency_penalty"] = frequency_penalty
-        if presence_penalty is not None:
-            config_args["presence_penalty"] = presence_penalty
         if seed is not None:
             config_args["seed"] = seed
         if not model_ignores_sampling(model):
@@ -753,9 +755,7 @@ async def chat_command(
         description += (
             f"**System Instruction:** {system_instruction}\n" if system_instruction else ""
         )
-        description += f"**Frequency Penalty:** {frequency_penalty}\n" if frequency_penalty else ""
-        description += f"**Presence Penalty:** {presence_penalty}\n" if presence_penalty else ""
-        description += f"**Seed:** {seed}\n" if seed else ""
+        description += f"**Seed:** {seed}\n" if seed is not None else ""
         ignores_sampling = model_ignores_sampling(model)
         if temperature is not None:
             description += f"**Temperature:** {temperature}"
@@ -883,6 +883,7 @@ async def chat_command(
                 cog,
                 message,
                 conversation,
+                regenerate=True,
             ),
             on_stop=lambda conversation_id, user: state.end_conversation(
                 cog, conversation_id, user
@@ -910,6 +911,7 @@ async def chat_command(
         params = ChatCompletionParameters(
             model=model,
             system_instruction=system_instruction,
+            seed=seed,
             conversation_starter=ctx.author,
             channel_id=channel_id,
             conversation_id=main_conversation_id,

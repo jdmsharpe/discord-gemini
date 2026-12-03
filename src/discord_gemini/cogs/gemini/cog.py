@@ -388,18 +388,6 @@ class GeminiCog(commands.Cog):
         type=str,
     )
     @option(
-        "frequency_penalty",
-        description="(Advanced) Controls how much the model should repeat itself. (default: not set)",
-        required=False,
-        type=float,
-    )
-    @option(
-        "presence_penalty",
-        description="(Advanced) Controls how much the model should talk about the prompt. (default: not set)",
-        required=False,
-        type=float,
-    )
-    @option(
         "seed",
         description="(Advanced) Seed for deterministic outputs. (default: not set)",
         required=False,
@@ -485,8 +473,6 @@ class GeminiCog(commands.Cog):
         prompt: str,
         model: str = "gemini-4-carbon",
         system_instruction: str | None = None,
-        frequency_penalty: float | None = None,
-        presence_penalty: float | None = None,
         seed: int | None = None,
         attachment: Attachment | None = None,
         url: str | None = None,
@@ -508,8 +494,6 @@ class GeminiCog(commands.Cog):
             prompt,
             model,
             system_instruction,
-            frequency_penalty,
-            presence_penalty,
             seed,
             attachment,
             url,
@@ -611,14 +595,14 @@ class GeminiCog(commands.Cog):
     )
     @option(
         "resolution",
-        description="Output resolution; 360p and 4K need Gemini Omni 1.2 Flash. (default: 720p)",
+        description="Output resolution. (default: 720p)",
         required=False,
         choices=VIDEO_RESOLUTION_CHOICES,
         type=str,
     )
     @option(
         "duration",
-        description="Length in seconds, 3-15 (3-10 on Omni 1.1 or with last_frame). (default: 10)",
+        description="Length in seconds, 3-15 (3-10 with last_frame). (default: 10)",
         required=False,
         type=int,
         min_value=3,

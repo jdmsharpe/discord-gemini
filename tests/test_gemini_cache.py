@@ -166,31 +166,31 @@ class TestGeminiCaching(AsyncGeminiCogTestCase):
         assert params.cache_name is None
         self.cog.client.aio.caches.create.assert_not_called()
 
-    async def test_maybe_create_cache_2_5_flash_above_threshold(self):
-        """Test that 2.5 Flash now participates in explicit caching at 1024+ tokens."""
+    async def test_maybe_create_cache_3_5_flash_lite_above_threshold(self):
+        """3.5 Flash-Lite participates in explicit caching at 1024+ tokens."""
         from discord_gemini.util import ChatCompletionParameters
 
-        params = ChatCompletionParameters(model="gemini-2.5-flash", conversation_id=100)
+        params = ChatCompletionParameters(model="gemini-3.5-flash-lite", conversation_id=100)
         history = [
             {"role": "user", "parts": [{"text": "long prompt " * 200}]},
             {"role": "model", "parts": [{"text": "long response " * 200}]},
         ]
         response = SimpleNamespace(usage_metadata=SimpleNamespace(prompt_token_count=1024))
 
-        mock_cache = SimpleNamespace(name="cachedContents/two-five-flash")
+        mock_cache = SimpleNamespace(name="cachedContents/three-five-flash-lite")
         self.cog.client.aio.caches.create.return_value = mock_cache
 
         await self.cog._maybe_create_cache(params, history, response)
 
-        assert params.cache_name == "cachedContents/two-five-flash"
+        assert params.cache_name == "cachedContents/three-five-flash-lite"
         assert params.cached_history_length == 2
         self.cog.client.aio.caches.create.assert_called_once()
 
-    async def test_maybe_create_cache_2_5_pro_below_threshold(self):
-        """Test that 2.5 Pro does not create a cache below its 4096-token threshold."""
+    async def test_maybe_create_cache_3_1_pro_below_threshold(self):
+        """3.1 Pro does not create a cache below its 4096-token threshold."""
         from discord_gemini.util import ChatCompletionParameters
 
-        params = ChatCompletionParameters(model="gemini-2.5-pro")
+        params = ChatCompletionParameters(model="gemini-3.1-pro-preview")
         response = SimpleNamespace(usage_metadata=SimpleNamespace(prompt_token_count=4095))
 
         await self.cog._maybe_create_cache(params, [], response)

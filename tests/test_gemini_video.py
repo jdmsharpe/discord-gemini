@@ -170,10 +170,10 @@ def _in_progress():
 class TestOmniVideoGeneration(AsyncGeminiCogTestCase):
     """Omni must run in background mode and poll, like research.
 
-    A synchronous `interactions.create` on the GA gemini-omni-1.1-flash was closed
-    server-side after 60.26 s twice ("Server disconnected without sending a
-    response", no id returned); `background=True` returned an id in 0.79 s and
-    completed after 55.7 s of `interactions.get` polling (probe 2026-08-28).
+    A synchronous `interactions.create` on Gemini Omni can be closed server-side
+    before the generation finishes, with no interaction id returned;
+    `background=True` returns an id at once and the result is polled through
+    `interactions.get`.
     """
 
     SLEEP = "discord_gemini.cogs.gemini.video.asyncio.sleep"
@@ -546,13 +546,13 @@ class TestOmniVideoGeneration(AsyncGeminiCogTestCase):
             thinking_tokens=384,
         )
         cost = calculate_omni_video_cost(
-            OMNI_11,
+            OMNI_12,
             result.video_output_tokens,
             input_tokens=result.input_tokens,
             text_output_tokens=result.text_output_tokens,
         )
-        assert cost == pytest.approx(1.0136 + 0.001686 + 0.009675)
-        assert format_request_cost(cost) == "$1.0250"
+        assert cost == pytest.approx(0.69504 + 0.001686 + 0.009675)
+        assert format_request_cost(cost) == "$0.7064"
 
     def test_usage_without_counts_is_all_zero(self):
         assert _extract_omni_video_usage(SimpleNamespace(usage=None)) == OmniVideoUsage()
@@ -568,9 +568,9 @@ class TestOmniVideoGeneration(AsyncGeminiCogTestCase):
 class TestOmniVideoModels:
     """Every id in OMNI_VIDEO_MODELS must route through the Omni path."""
 
-    def test_1_2_and_1_1_are_the_omni_ids(self):
-        """gemini-omni-flash-preview was removed from routing."""
-        assert {OMNI_12, OMNI_11} == OMNI_VIDEO_MODELS
+    def test_1_2_is_the_only_omni_id(self):
+        """gemini-omni-flash-preview and gemini-omni-1.1-flash were removed from routing."""
+        assert {OMNI_12} == OMNI_VIDEO_MODELS
         assert DEFAULT_OMNI_VIDEO_MODEL in OMNI_VIDEO_MODELS
         for veo in ("veo-3.1-generate-preview", "veo-3.1-lite-generate-preview"):
             assert veo not in OMNI_VIDEO_MODELS
@@ -587,7 +587,17 @@ class TestOmniVideoModels:
         """Retired ids keep their pricing row so historical costs stay correct."""
         assert VIDEO_TOKEN_PRICING["gemini-omni-flash-preview"] == 17.50
 
-    @pytest.mark.parametrize(("model", "rate"), [(OMNI_12, 12.00), (OMNI_11, 17.50)])
+    def test_routed_omni_1_1_is_off_the_menu_and_bills_at_the_1_2_rate(self):
+        """Google routes gemini-omni-1.1-flash to gemini-omni-1.2-flash at 1.2 rates."""
+        from discord_gemini.cogs.gemini.video import OMNI_MAX_VIDEO_DURATION_SECONDS
+
+        assert OMNI_11 not in {choice.value for choice in VIDEO_MODEL_CHOICES}
+        assert OMNI_11 not in OMNI_VIDEO_MODELS
+        assert OMNI_11 not in VIDEO_SUPPORTED_RESOLUTIONS
+        assert OMNI_11 not in OMNI_MAX_VIDEO_DURATION_SECONDS
+        assert VIDEO_TOKEN_PRICING[OMNI_11] == VIDEO_TOKEN_PRICING[OMNI_12] == 12.00
+
+    @pytest.mark.parametrize(("model", "rate"), [(OMNI_12, 12.00), (OMNI_11, 12.00)])
     def test_each_omni_id_is_priced_at_its_own_video_rate(self, model, rate):
         # The unknown-model fallback is 17.50, so pin the explicit row's presence as
         # well as its rate: a dropped row must fail here.
@@ -801,15 +811,25 @@ class TestOmniVideoValidation:
     def test_accepts_probed_resolutions_on_the_ga_id(self, resolution):
         assert _validate_omni_video_request(self._params(resolution=resolution), None, None) is None
 
+    def test_refuses_the_routed_omni_1_1_id(self):
+        error = _validate_omni_video_request(self._params(model=OMNI_11), None, None)
+        assert error == "Choose a supported Gemini Omni video model."
+
     @pytest.mark.parametrize("resolution", ["360p", "4k"])
-    def test_refuses_360p_and_4k_on_omni_1_1(self, resolution):
-        params = self._params(model=OMNI_11, resolution=resolution)
+    def test_refuses_a_resolution_outside_the_models_entry(self, resolution, monkeypatch):
+        """The per-model check still holds for an Omni id with a narrower entry."""
+        from discord_gemini.cogs.gemini import video
+
+        narrow = "gemini-omni-narrow"
+        monkeypatch.setattr(video, "OMNI_VIDEO_MODELS", OMNI_VIDEO_MODELS | {narrow})
+        monkeypatch.setitem(video.VIDEO_SUPPORTED_RESOLUTIONS, narrow, frozenset({"720p", "1080p"}))
+        params = self._params(model=narrow, resolution=resolution)
         error = _validate_omni_video_request(params, None, None)
         assert error and f"`{resolution}`" in error and "not yet supported for Gemini Omni" in error
         assert "720p, 1080p" in error
 
     def test_supported_resolutions_per_model(self):
-        assert VIDEO_SUPPORTED_RESOLUTIONS[OMNI_11] == {"720p", "1080p"}
+        assert set(VIDEO_SUPPORTED_RESOLUTIONS) == {OMNI_12}
         assert VIDEO_SUPPORTED_RESOLUTIONS[OMNI_12] == {"360p", "720p", "1080p", "4k"}
 
     def test_menu_values_equal_the_default_models_supported_resolutions(self):
@@ -825,8 +845,6 @@ class TestOmniVideoValidation:
             (OMNI_12, 15, False, None),
             (OMNI_12, 2, False, "at least 3 seconds"),
             (OMNI_12, 16, False, "at most 15 seconds on `gemini-omni-1.2-flash`"),
-            (OMNI_11, 10, False, None),
-            (OMNI_11, 11, False, "at most 10 seconds on `gemini-omni-1.1-flash`"),
             (OMNI_12, 10, True, None),
             (OMNI_12, 11, True, "With `last_frame`, `duration` can be at most 10 seconds"),
         ],
@@ -898,7 +916,8 @@ class TestOmniVideoCost:
     def test_cost_is_exact_token_based(self):
         from discord_gemini.util import calculate_omni_video_cost
 
-        assert calculate_omni_video_cost(OMNI_11, 57920) == pytest.approx(57920 * 17.5 / 1e6)
+        # The routed 1.1 id bills at the 1.2 video rate.
+        assert calculate_omni_video_cost(OMNI_11, 57920) == pytest.approx(57920 * 12.0 / 1e6)
         assert calculate_omni_video_cost(OMNI_12, 17_376) == pytest.approx(17_376 * 12.0 / 1e6)
 
     def test_omni_12_720p_three_second_clip_cost(self):
@@ -908,11 +927,11 @@ class TestOmniVideoCost:
 
     def test_input_and_text_output_tokens_bill_at_their_own_rates(self):
         """Pricing page: $1.50 input (text / image / video / audio), $9.00 text output
-        including thinking, $17.50 video output, per 1M tokens."""
+        including thinking, $12.00 video output, per 1M tokens."""
         cost = calculate_omni_video_cost(
-            OMNI_11, 57_920, input_tokens=1_000_000, text_output_tokens=1_000_000
+            OMNI_12, 57_920, input_tokens=1_000_000, text_output_tokens=1_000_000
         )
-        assert cost == pytest.approx(57_920 * 17.50 / 1e6 + 1.50 + 9.00)
+        assert cost == pytest.approx(57_920 * 12.00 / 1e6 + 1.50 + 9.00)
 
     def test_rates_are_declared_for_every_omni_id(self):
         # Read through util: test_config_pricing reloads the pricing module with

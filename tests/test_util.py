@@ -55,8 +55,6 @@ class TestChatCompletionParameters:
         params = ChatCompletionParameters(model="gemini-3-flash-preview")
         assert params.model == "gemini-3-flash-preview"
         assert params.system_instruction is None
-        assert params.frequency_penalty is None
-        assert params.presence_penalty is None
         assert params.seed is None
         assert params.temperature is None
         assert params.top_p is None
@@ -78,8 +76,6 @@ class TestChatCompletionParameters:
         params = ChatCompletionParameters(
             model="gemini-2.5-flash",
             system_instruction="You are a helpful assistant.",
-            frequency_penalty=0.5,
-            presence_penalty=0.3,
             seed=42,
             temperature=0.8,
             top_p=0.9,
@@ -96,8 +92,6 @@ class TestChatCompletionParameters:
         )
         assert params.model == "gemini-2.5-flash"
         assert params.system_instruction == "You are a helpful assistant."
-        assert params.frequency_penalty == 0.5
-        assert params.presence_penalty == 0.3
         assert params.seed == 42
         assert params.temperature == 0.8
         assert params.top_p == 0.9
@@ -153,7 +147,7 @@ class TestChatCompletionParameters:
     def test_filter_supported_tools_file_search_supported_model(self):
         """Test that file_search is supported on compatible models."""
         tools = [TOOL_FILE_SEARCH]
-        supported, unsupported = filter_supported_tools_for_model("gemini-2.5-pro", tools)
+        supported, unsupported = filter_supported_tools_for_model("gemini-2.5-flash-lite", tools)
         assert supported == [TOOL_FILE_SEARCH]
         assert unsupported == []
 
@@ -405,7 +399,7 @@ class TestVideoGenerationParameters:
     def test_omni_frame_parameters(self):
         params = VideoGenerationParameters(
             prompt="A sunset",
-            model="gemini-omni-1.1-flash",
+            model="gemini-omni-1.2-flash",
             aspect_ratio="16:9",
             resolution="1080p",
             has_last_frame=True,
@@ -724,14 +718,12 @@ class TestCacheConstants:
     """Tests for explicit caching constants."""
 
     def test_cache_min_token_count_contains_expected_models(self):
-        """Test that CACHE_MIN_TOKEN_COUNT includes selected 3.x and 2.5 models."""
+        """Test that CACHE_MIN_TOKEN_COUNT includes the selected 3.x models."""
         assert "gemini-3.8-flash" in CACHE_MIN_TOKEN_COUNT
         assert "gemini-3.6-flash" in CACHE_MIN_TOKEN_COUNT
         assert "gemini-3.5-flash-lite" in CACHE_MIN_TOKEN_COUNT
         assert "gemini-3.1-pro-preview" in CACHE_MIN_TOKEN_COUNT
         assert "gemini-3-flash-preview" in CACHE_MIN_TOKEN_COUNT
-        assert "gemini-2.5-pro" in CACHE_MIN_TOKEN_COUNT
-        assert "gemini-2.5-flash" in CACHE_MIN_TOKEN_COUNT
 
     def test_cache_min_token_count_values(self):
         """Test that token thresholds are correct per model tier."""
@@ -741,13 +733,14 @@ class TestCacheConstants:
         assert CACHE_MIN_TOKEN_COUNT["gemini-3.5-flash-lite"] == 1024
         assert CACHE_MIN_TOKEN_COUNT["gemini-3.1-pro-preview"] == 4096
         assert CACHE_MIN_TOKEN_COUNT["gemini-3-flash-preview"] == 1024
-        assert CACHE_MIN_TOKEN_COUNT["gemini-2.5-pro"] == 4096
-        assert CACHE_MIN_TOKEN_COUNT["gemini-2.5-flash"] == 1024
 
     def test_cache_min_token_count_excludes_unsupported_models(self):
         """Test that models without explicit caching are absent from the threshold map."""
         assert "gemini-2.5-flash-lite" not in CACHE_MIN_TOKEN_COUNT
         assert "gemini-3.1-flash-lite" not in CACHE_MIN_TOKEN_COUNT
+        # Routed ids left the chat menu and every capability set.
+        assert "gemini-2.5-pro" not in CACHE_MIN_TOKEN_COUNT
+        assert "gemini-2.5-flash" not in CACHE_MIN_TOKEN_COUNT
         # The Gemini 4 models support implicit caching only and reject explicit cache creation.
         for model in ("gemini-4-carbon", "gemini-4-neon", "gemini-4-hydrogen", "gemini-4-argon"):
             assert model not in CACHE_MIN_TOKEN_COUNT
@@ -883,9 +876,9 @@ class TestModelPricing:
 
     def test_calculate_cost_uses_new_ga_model_rows(self):
         """Missing pricing rows fall back silently, so price the new models explicitly."""
-        # gemini-4-argon: $2.00/M input, $10.00/M output through
-        # 2026-11-30 ($4.00 / $20.00 from 2026-12-01).
-        assert calculate_cost("gemini-4-argon", 1_000_000, 1_000_000) == pytest.approx(12.00)
+        # gemini-4-carbon and gemini-4-argon: $4.00/M input, $20.00/M output.
+        assert calculate_cost("gemini-4-carbon", 1_000_000, 1_000_000) == pytest.approx(24.00)
+        assert calculate_cost("gemini-4-argon", 1_000_000, 1_000_000) == pytest.approx(24.00)
         # gemini-4-neon: $3.00/M input, $15.00/M output, no dated change.
         assert calculate_cost("gemini-4-neon", 1_000_000, 1_000_000) == pytest.approx(18.00)
         # gemini-4-hydrogen: $1.50/M input, $7.50/M output, no dated change.
@@ -900,6 +893,7 @@ class TestModelPricing:
         assert calculate_cost("gemini-3.5-flash-lite", 1_000_000, 1_000_000) == pytest.approx(2.80)
         # None may land on UNKNOWN_CHAT_MODEL_PRICING (2.0, 12.0) == $14.00.
         for model in (
+            "gemini-4-carbon",
             "gemini-4-neon",
             "gemini-4-hydrogen",
             "gemini-4-argon",
@@ -912,12 +906,12 @@ class TestModelPricing:
 
     @pytest.mark.parametrize("model", ["gemini-4-carbon", "gemini-4-argon"])
     def test_gemini_4_bills_thinking_and_implicit_cache_hits(self, model):
-        """Gemini 4 has no explicit cache, but implicit hits bill at its $0.10/M cached rate."""
+        """Gemini 4 has no explicit cache, but implicit hits bill at its $0.20/M cached rate."""
         cost = calculate_cost(
             model, 1_000_000, 100_000, thinking_tokens=100_000, cached_tokens=400_000
         )
-        # 600k uncached x $2.00 + 400k cached x $0.10 + 200k output and thinking x $10.00
-        assert cost == pytest.approx(1.20 + 0.04 + 2.00)
+        # 600k uncached x $4.00 + 400k cached x $0.20 + 200k output and thinking x $20.00
+        assert cost == pytest.approx(2.40 + 0.08 + 4.00)
 
     def test_neon_bills_thinking_cache_hits_and_search_queries(self):
         """Neon: $3.00 input, $15.00 output (thinking included), $0.15 cached input, and
@@ -966,6 +960,21 @@ class TestModelPricing:
         assert CACHED_INPUT_PRICING["gemini-3.5-flash"] == CACHED_INPUT_PRICING["gemini-3.6-flash"]
         assert MODEL_PRICING["gemini-3.7-flash"] == MODEL_PRICING["gemini-3.8-flash"]
         assert CACHED_INPUT_PRICING["gemini-3.7-flash"] == CACHED_INPUT_PRICING["gemini-3.8-flash"]
+
+    def test_routed_gemini_2_5_ids_bill_at_the_rate_of_the_model_that_serves_them(self):
+        """Google routes gemini-2.5-pro to gemini-3.8-flash and gemini-2.5-flash to
+        gemini-3.5-flash-lite, billed at the served model's rates. The 2.5 Pro row billed
+        $1.25 / $10.00 / $0.125 before."""
+        assert MODEL_PRICING["gemini-2.5-pro"] == MODEL_PRICING["gemini-3.8-flash"] == (0.75, 3.75)
+        assert CACHED_INPUT_PRICING["gemini-2.5-pro"] == CACHED_INPUT_PRICING["gemini-3.8-flash"]
+        assert CACHED_INPUT_PRICING["gemini-2.5-pro"] == 0.075
+        assert MODEL_PRICING["gemini-2.5-flash"] == MODEL_PRICING["gemini-3.5-flash-lite"]
+        assert MODEL_PRICING["gemini-2.5-flash"] == (0.30, 2.50)
+        assert (
+            CACHED_INPUT_PRICING["gemini-2.5-flash"]
+            == CACHED_INPUT_PRICING["gemini-3.5-flash-lite"]
+            == 0.03
+        )
 
     def test_new_lite_is_more_expensive_than_the_older_lite(self):
         """gemini-3.5-flash-lite is a higher-capability lite, NOT a cheaper 3.1 lite."""
@@ -1111,14 +1120,14 @@ class TestModelPricing:
 
     def test_calculate_cost_cached_tokens_never_go_negative(self):
         """More cached than input tokens, or a negative count, must clamp — never refund."""
-        # gemini-2.5-pro: $1.25/M input, $0.125/M cached input
-        full_cache = calculate_cost("gemini-2.5-pro", 1000, 0, cached_tokens=1000)
-        assert full_cache == pytest.approx(1000 / 1_000_000 * 0.125)
-        over = calculate_cost("gemini-2.5-pro", 1000, 0, cached_tokens=5000)
+        # gemini-3.1-pro-preview: $2.00/M input, $0.20/M cached input
+        full_cache = calculate_cost("gemini-3.1-pro-preview", 1000, 0, cached_tokens=1000)
+        assert full_cache == pytest.approx(1000 / 1_000_000 * 0.20)
+        over = calculate_cost("gemini-3.1-pro-preview", 1000, 0, cached_tokens=5000)
         assert over == pytest.approx(full_cache)
         assert over >= 0
-        negative = calculate_cost("gemini-2.5-pro", 1000, 0, cached_tokens=-50)
-        assert negative == pytest.approx(calculate_cost("gemini-2.5-pro", 1000, 0))
+        negative = calculate_cost("gemini-3.1-pro-preview", 1000, 0, cached_tokens=-50)
+        assert negative == pytest.approx(calculate_cost("gemini-3.1-pro-preview", 1000, 0))
 
     def test_calculate_cost_cached_falls_back_to_input_rate_for_unpriced_models(self):
         """A model with no cached rate bills cache hits at its input rate, never at $0."""

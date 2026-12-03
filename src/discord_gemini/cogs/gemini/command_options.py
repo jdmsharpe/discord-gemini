@@ -13,8 +13,6 @@ CHAT_MODEL_CHOICES = [
     OptionChoice(name="Gemini 3.1 Pro", value="gemini-3.1-pro-preview"),
     OptionChoice(name="Gemini 3.1 Flash Lite", value="gemini-3.1-flash-lite"),
     OptionChoice(name="Gemini 3.0 Flash", value="gemini-3-flash-preview"),
-    OptionChoice(name="Gemini 2.5 Pro", value="gemini-2.5-pro"),
-    OptionChoice(name="Gemini 2.5 Flash", value="gemini-2.5-flash"),
     OptionChoice(name="Gemini 2.5 Flash Lite", value="gemini-2.5-flash-lite"),
 ]
 
@@ -79,7 +77,6 @@ IMAGE_SIZE_CHOICES = [
 
 VIDEO_MODEL_CHOICES = [
     OptionChoice(name="Gemini Omni 1.2 Flash", value="gemini-omni-1.2-flash"),
-    OptionChoice(name="Gemini Omni 1.1 Flash", value="gemini-omni-1.1-flash"),
 ]
 
 VIDEO_ASPECT_RATIO_CHOICES = [
@@ -88,10 +85,10 @@ VIDEO_ASPECT_RATIO_CHOICES = [
 ]
 
 VIDEO_RESOLUTION_CHOICES = [
-    OptionChoice(name="360p (Omni 1.2 only)", value="360p"),
+    OptionChoice(name="360p", value="360p"),
     OptionChoice(name="720p", value="720p"),
     OptionChoice(name="1080p", value="1080p"),
-    OptionChoice(name="4K (Omni 1.2 only)", value="4k"),
+    OptionChoice(name="4K", value="4k"),
 ]
 
 

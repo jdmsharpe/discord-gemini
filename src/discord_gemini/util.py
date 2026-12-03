@@ -217,8 +217,6 @@ CACHE_MIN_TOKEN_COUNT: dict[str, int] = {
     "gemini-3.5-flash-lite": 1024,
     "gemini-3.1-pro-preview": 4096,
     "gemini-3-flash-preview": 1024,
-    "gemini-2.5-pro": 4096,
-    "gemini-2.5-flash": 1024,
 }
 
 CACHE_TTL = "3600s"  # 60-minute TTL for explicit caches
@@ -243,9 +241,7 @@ XHIGH_THINKING_MODELS = frozenset({"gemini-4-neon", "gemini-4-hydrogen"})
 
 # Models that 400 on EVERY `thinking_level` ("Thinking level is not supported for
 # this model"); they take `thinking_budget` instead. Live-reproduced 2026-08-28.
-THINKING_LEVEL_UNSUPPORTED_MODELS = frozenset(
-    {"gemini-2.5-pro", "gemini-2.5-flash", "gemini-2.5-flash-lite"}
-)
+THINKING_LEVEL_UNSUPPORTED_MODELS = frozenset({"gemini-2.5-flash-lite"})
 
 # Models that accept `media_processing: AGENTIC` on a video part — the model
 # requests only the video segments it needs instead of receiving every sampled
@@ -316,8 +312,6 @@ class ChatCompletionParameters:
 
     model: str
     system_instruction: str | None = None
-    frequency_penalty: float | None = None
-    presence_penalty: float | None = None
     seed: int | None = None
     temperature: float | None = None
     top_p: float | None = None

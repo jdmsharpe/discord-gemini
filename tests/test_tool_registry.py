@@ -46,7 +46,7 @@ def test_registry_metadata_exposes_model_constraints():
     file_search = get_tool_metadata("file_search")
 
     assert file_search is not None
-    assert "gemini-2.5-pro" in file_search.model_allowlist
+    assert "gemini-2.5-flash-lite" in file_search.model_allowlist
 
 
 def test_superseded_default_still_allowlisted_for_grounding_tools():
@@ -62,7 +62,8 @@ def test_superseded_default_still_allowlisted_for_grounding_tools():
 
 
 def test_allowlists_name_only_chat_menu_models():
-    """The routed aliases gemini-3.7-flash and gemini-3.5-flash left the menu with their tools."""
+    """The routed aliases gemini-3.7-flash, gemini-3.5-flash, gemini-2.5-pro and
+    gemini-2.5-flash left the menu with their tools."""
     from discord_gemini.cogs.gemini.command_options import CHAT_MODEL_CHOICES
 
     menu = {choice.value for choice in CHAT_MODEL_CHOICES}
@@ -71,8 +72,13 @@ def test_allowlists_name_only_chat_menu_models():
         assert metadata is not None
         assert metadata.model_allowlist is not None
         assert metadata.model_allowlist <= menu, tool_id
-        assert "gemini-3.7-flash" not in metadata.model_allowlist
-        assert "gemini-3.5-flash" not in metadata.model_allowlist
+        for routed in (
+            "gemini-3.7-flash",
+            "gemini-3.5-flash",
+            "gemini-2.5-pro",
+            "gemini-2.5-flash",
+        ):
+            assert routed not in metadata.model_allowlist, (tool_id, routed)
 
 
 def test_default_chat_model_is_priced_and_fully_tool_enabled():

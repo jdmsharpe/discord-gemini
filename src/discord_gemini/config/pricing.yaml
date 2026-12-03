@@ -2,10 +2,13 @@
 #
 # Canonical source: https://ai.google.dev/pricing
 # Cross-referenced against: https://github.com/pydantic/genai-prices/blob/main/prices/providers/google.yml
-# Last-verified: 2026-11-19 (every row re-verified against the live page, except
-# gemini-3.7-flash and gemini-3.5-flash: the page no longer lists them, and their
-# rates are those of the models Google routes them to, gemini-3.8-flash and
-# gemini-3.6-flash)
+# Last-verified: 2026-12-02 (every row re-verified against the live page, with
+# two exceptions. The routed chat ids the page no longer lists carry the rates of
+# the models Google routes them to: gemini-3.7-flash -> gemini-3.8-flash,
+# gemini-3.5-flash -> gemini-3.6-flash, gemini-2.5-pro -> gemini-3.8-flash and
+# gemini-2.5-flash -> gemini-3.5-flash-lite. gemini-omni-1.1-flash is still listed
+# at $17.50 video output, but Google bills it at gemini-omni-1.2-flash rates from
+# 2026-12-03, so its row carries the 1.2 rates.)
 #
 # Chat-model prices are USD per million tokens. Thinking tokens are billed at
 # the output-token rate. Cache hits (usage_metadata.cached_content_token_count)
@@ -17,28 +20,27 @@
 # Override this file at runtime by setting GEMINI_PRICING_PATH to an alternate
 # YAML path — useful for pushing new pricing without a code release.
 #
-# NOTE: Some chat models (gemini-2.5-pro, gemini-3.1-pro-preview) have tiered
-# pricing for prompts > 200K tokens. The rates below are the lower tier; very
-# long conversations may cost more in practice.
+# NOTE: gemini-3.1-pro-preview has tiered pricing for prompts > 200K tokens. The
+# rate below is the lower tier; very long conversations may cost more in practice.
 #
 # NOTE: rows here carry the rate in force TODAY; this file cannot express a dated
-# rate. Google doubles gemini-4-carbon and gemini-4-argon on 2026-12-01, and prices several models
-# promotionally through 2026-12-31 and doubles them on 2027-01-01 (3.8 / 3.6 Flash,
-# the routed 3.7 / 3.5 Flash rows that follow them, and both 3.8 TTS models among
-# the rows below), so re-verify the Carbon and Argon rows in late November 2026 and every rate
-# below in late December 2026.
+# rate. Google prices several models promotionally through 2026-12-31 and doubles
+# them on 2027-01-01 (3.8 / 3.6 Flash, the routed 3.7 / 3.5 Flash and 2.5 Pro rows
+# that follow them, and both 3.8 TTS models among the rows below), so re-verify
+# every rate below in late December 2026.
 
 models:
-  # Carbon (GA 2026-11-10) is the default; the Carbon and Argon rows double on 2026-12-01.
-  gemini-4-carbon:               { input_per_million: 2.00,  output_per_million: 10.00, cached_input_per_million: 0.10 }
+  # Carbon (GA 2026-11-10) is the default. Implicit caching only; update together with Argon.
+  gemini-4-carbon:               { input_per_million: 4.00,  output_per_million: 20.00, cached_input_per_million: 0.20 }
   # Neon (GA 2026-11-18, paid tier only) and Hydrogen (GA 2026-11-12): flat rates, no promotion.
   # Both use implicit caching only (explicit caching is not supported).
   gemini-4-neon:                 { input_per_million: 3.00,  output_per_million: 15.00, cached_input_per_million: 0.15 }
   gemini-4-hydrogen:             { input_per_million: 1.50,  output_per_million: 7.50,  cached_input_per_million: 0.075 }
-  # Argon (GA 2026-10-13), selectable alongside Carbon. Rates through 2026-11-30; Google doubles them
-  # to $4.00 in / $20.00 out / $0.20 cached on 2026-12-01. Implicit caching only
-  # (explicit caching is not supported), so the cached rate applies to implicit hits.
-  gemini-4-argon:                { input_per_million: 2.00,  output_per_million: 10.00, cached_input_per_million: 0.10 }
+  # Argon (GA 2026-10-13), selectable alongside Carbon, costs the same as Carbon. Deprecated:
+  # from 2026-12-15 Google routes requests for it to gemini-4-carbon at Carbon rates.
+  # Implicit caching only (explicit caching is not supported), so the cached rate
+  # applies to implicit hits.
+  gemini-4-argon:                { input_per_million: 4.00,  output_per_million: 20.00, cached_input_per_million: 0.20 }
   # GA 2026-09-02. Promotional; doubles to $1.50/$7.50 on 2027-01-01.
   gemini-3.8-flash:              { input_per_million: 0.75,  output_per_million: 3.75,  cached_input_per_million: 0.075 }
   # Deprecated and off the chat menu: Google routes requests for this id to
@@ -56,7 +58,12 @@ models:
   gemini-3.1-pro-preview:        { input_per_million: 2.0,   output_per_million: 12.0,  cached_input_per_million: 0.20 }
   gemini-3.1-flash-lite:         { input_per_million: 0.25,  output_per_million: 1.50,  cached_input_per_million: 0.025 }
   gemini-3-flash-preview:        { input_per_million: 0.50,  output_per_million: 3.0,   cached_input_per_million: 0.05 }
-  gemini-2.5-pro:                { input_per_million: 1.25,  output_per_million: 10.0,  cached_input_per_million: 0.125 }
+  # Deprecated and off the chat menu: Google routes requests for this id to
+  # gemini-3.8-flash, so it is priced as gemini-3.8-flash, including its
+  # promotional rate that doubles to $1.50/$7.50 on 2027-01-01.
+  gemini-2.5-pro:                { input_per_million: 0.75,  output_per_million: 3.75,  cached_input_per_million: 0.075 }
+  # Deprecated and off the chat menu: Google routes requests for this id to
+  # gemini-3.5-flash-lite, so it is priced as gemini-3.5-flash-lite.
   gemini-2.5-flash:              { input_per_million: 0.30,  output_per_million: 2.50,  cached_input_per_million: 0.03 }
   gemini-2.5-flash-lite:         { input_per_million: 0.10,  output_per_million: 0.40,  cached_input_per_million: 0.01 }
 
@@ -132,20 +139,20 @@ video_generation:
 # Interactions-API video generation billed per token (not per second). Video
 # output tokens bill at video_output_per_million. gemini-omni-1.2-flash generates
 # a fixed number of video tokens per second (360p 1,931; 720p 5,792; 1080p 8,688;
-# 4K 17,376), so its cost scales with duration and resolution. gemini-omni-1.1-flash
-# bills a flat ~57,920 video tokens per clip (~$1.01 at 17.50/MTok) whatever the
-# length or resolution, so never derive a duration or a per-resolution rate from a
-# 1.1 token count. Input tokens (the prompt and any first/last-frame images) bill at
-# input_per_million, and thinking plus non-video output at text_output_per_million
-# (the page's "$9.00 (text)" output rate, "including thinking tokens").
+# 4K 17,376), so its cost scales with duration and resolution. Input tokens (the
+# prompt and any first/last-frame images) bill at input_per_million, and thinking
+# plus non-video output at text_output_per_million (the page's "$9.00 (text)"
+# output rate, "including thinking tokens").
 video_tokenized:
   gemini-omni-1.2-flash:
     input_per_million: 1.50
     video_output_per_million: 12.00
     text_output_per_million: 9.00
+  # Off the video menu: Google routes requests for this id to gemini-omni-1.2-flash
+  # and bills them at gemini-omni-1.2-flash rates, so it is priced as 1.2.
   gemini-omni-1.1-flash:
     input_per_million: 1.50
-    video_output_per_million: 17.50
+    video_output_per_million: 12.00
     text_output_per_million: 9.00
   # Retired preview id (shuts down 2026-10-22) and no longer selectable; its row is
   # kept so historical costs for it stay correct.
@@ -181,11 +188,12 @@ tools:
     # Keyed by model-id prefix (longest matching prefix wins; ids matching no prefix
     # bill at `per_request`). Gemini 3.x: 5,000 prompts per month free, shared across
     # Gemini 3, then $14 / 1K SEARCH QUERIES. Gemini 2.5: 1,500 grounded prompts per
-    # day free (10,000 on 2.5 Pro), then $25 / 1K grounded prompts. Neither free tier
-    # can be tracked here, so both rates are UPPER BOUNDS. Chat bills one charge per
-    # Maps-grounded response because generate_content reports no Maps query count, so
-    # on Gemini 3 a prompt that ran several Maps queries is under-counted; research
-    # bills the Interactions API's usage.grounding_tool_count for google_maps.
+    # day free, then $25 / 1K grounded prompts. Neither free tier
+    # can be tracked here, so both rates are UPPER BOUNDS. Chat on Gemini 3 and newer
+    # bills each Maps query listed in a Maps-grounded response's
+    # grounding_metadata.web_search_queries (one when the response lists none), and on
+    # Gemini 2.x each Maps-grounded response; research bills the Interactions API's
+    # usage.grounding_tool_count for google_maps.
     per_request_by_model_prefix:
       gemini-4:   0.014  # the Gemini 3 rate covers "Gemini 3 and newer models"
       gemini-3:   0.014

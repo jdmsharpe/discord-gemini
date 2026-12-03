@@ -30,16 +30,15 @@ if TYPE_CHECKING:
     from .cog import GeminiCog
 
 # Gemini Omni generates video via the Interactions API. Every id in OMNI_VIDEO_MODELS
-# takes this code path. gemini-omni-1.2-flash is the default; gemini-omni-1.1-flash
-# stays selectable.
+# takes this code path; gemini-omni-1.2-flash is the default and only menu model.
 # The request runs in background mode and is polled every OMNI_VIDEO_POLL_INTERVAL
 # seconds (see _generate_video_with_omni). Omni renders 720p unless a resolution is
-# requested. Billing differs by model: 1.2 bills video tokens per second of output
-# (so the duration and resolution change the cost), while 1.1 bills a flat token
-# count per clip. No duration is derived from the token count; the cost line shows
-# the requested duration, or the model's default length when none was requested.
+# requested. 1.2 bills video tokens per second of output, so the duration and
+# resolution change the cost. No duration is derived from the token count; the cost
+# line shows the requested duration, or the model's default length when none was
+# requested.
 DEFAULT_OMNI_VIDEO_MODEL = "gemini-omni-1.2-flash"
-OMNI_VIDEO_MODELS = frozenset({"gemini-omni-1.2-flash", "gemini-omni-1.1-flash"})
+OMNI_VIDEO_MODELS = frozenset({"gemini-omni-1.2-flash"})
 OMNI_VIDEO_POLL_INTERVAL = 5
 OMNI_DEFAULT_VIDEO_RESOLUTION = "720p"
 # Length the model produces when no duration is sent.
@@ -48,7 +47,6 @@ OMNI_MIN_VIDEO_DURATION_SECONDS = 3
 # Longest clip each model accepts. First and last frame interpolation is capped lower.
 OMNI_MAX_VIDEO_DURATION_SECONDS: dict[str, int] = {
     "gemini-omni-1.2-flash": 15,
-    "gemini-omni-1.1-flash": 10,
 }
 OMNI_MAX_INTERPOLATION_DURATION_SECONDS = 10
 # Average MP4 size per second of video at each resolution. Busy scenes encode larger,
@@ -78,10 +76,7 @@ _OMNI_TERMINAL_STATUSES = frozenset(
 VIDEO_SUPPORTED_RESOLUTIONS: dict[str, frozenset[str]] = {
     # 1.2 renders all four resolutions (1080p and 4k are upsampled) and bills them per
     # second of output.
-    # 1.1 is limited to the two resolutions it was verified at; its flat per-clip
-    # billing has no 360p or 4k rate.
     "gemini-omni-1.2-flash": frozenset({"360p", "720p", "1080p", "4k"}),
-    "gemini-omni-1.1-flash": frozenset({"720p", "1080p"}),
 }
 
 
@@ -268,8 +263,8 @@ async def _generate_video_with_omni(
     The request is submitted with ``background=True`` and polled through
     ``interactions.get`` every ``OMNI_VIDEO_POLL_INTERVAL`` seconds until it reaches a
     terminal status, bounded by ``VIDEO_GENERATION_TIMEOUT`` exactly like the Veo
-    poller. A synchronous ``interactions.create`` on ``gemini-omni-1.1-flash`` is
-    closed server-side before a typical generation finishes, with no interaction id
+    poller. A synchronous ``interactions.create`` on Gemini Omni can be closed
+    server-side before a typical generation finishes, with no interaction id
     returned, so background mode is required.
 
     ``attachment`` is sent as the first frame (image-to-video) and ``last_frame`` as

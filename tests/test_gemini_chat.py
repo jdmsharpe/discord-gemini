@@ -10,6 +10,7 @@ from discord_gemini.cogs.gemini.chat import (
     _configure_tool_context_circulation,
     apply_agentic_video_processing,
 )
+from discord_gemini.cogs.gemini.command_options import CHAT_MODEL_CHOICES
 from discord_gemini.util import AGENTIC_VIDEO_MODELS
 from tests.support import AsyncGeminiCogTestCase
 
@@ -558,7 +559,7 @@ class TestGemini4CarbonDefault(AsyncGeminiCogTestCase):
         )
 
     @pytest.mark.parametrize(
-        "model", ["gemini-3.8-flash", "gemini-3.1-pro-preview", "gemini-2.5-flash"]
+        "model", ["gemini-3.8-flash", "gemini-3.1-pro-preview", "gemini-2.5-flash-lite"]
     )
     async def test_earlier_generations_still_receive_temperature_and_top_p(self, model):
         ctx = _chat_ctx()
@@ -584,7 +585,7 @@ class TestGemini4CarbonDefault(AsyncGeminiCogTestCase):
             ("gemini-4-hydrogen", (None, None)),
             ("gemini-4-argon", (None, None)),
             ("gemini-3.8-flash", (0.5, 0.9)),
-            ("gemini-2.5-pro", (0.5, 0.9)),
+            ("gemini-2.5-flash-lite", (0.5, 0.9)),
         ],
     )
     async def test_follow_up_request_applies_the_same_sampling_rule(self, model, expected):
@@ -621,6 +622,89 @@ class TestGemini4CarbonDefault(AsyncGeminiCogTestCase):
 
         config = loop.await_args.args[3]
         assert (config.temperature, config.top_p) == expected
+
+    @pytest.mark.parametrize("model", [choice.value for choice in CHAT_MODEL_CHOICES])
+    async def test_chat_requests_never_send_a_penalty_but_keep_the_seed(self, model):
+        """Every chat model returns 400 on a non-zero frequency or presence penalty, so
+        neither request builder sets them; `seed` reaches the first request and every
+        follow-up. The penalty assertions fail only if a builder sets a penalty on its
+        own; the test that fails when the slash options come back is
+        `test_chat_command_offers_no_penalty_option`."""
+        from discord_gemini.cogs.gemini.chat import handle_new_message_in_conversation
+
+        ctx = _chat_ctx()
+        loop = AsyncMock(return_value=_loop_result())
+
+        with (
+            patch("discord_gemini.cogs.gemini.chat.keep_typing", AsyncMock()),
+            patch("discord_gemini.cogs.gemini.chat._run_agentic_loop", loop),
+            patch.object(self.cog, "_log_cost"),
+        ):
+            await self.cog.chat.callback(self.cog, ctx=ctx, prompt="hello", model=model, seed=7)
+            first_config = loop.await_args.args[3]
+
+            conversation = next(iter(self.cog.conversations.values()))
+            message = MagicMock()
+            message.author = conversation.params.conversation_starter
+            message.attachments = []
+            message.content = "follow-up"
+            message.stickers = []
+            message.channel = MagicMock()
+            message.reply = AsyncMock(return_value=MagicMock(id=555, edit=AsyncMock()))
+            await handle_new_message_in_conversation(self.cog, message, conversation)
+            follow_up_config = loop.await_args.args[3]
+
+        assert loop.await_count == 2
+        assert first_config.seed == 7
+        assert follow_up_config.seed == 7
+        for config in (first_config, follow_up_config):
+            assert config.frequency_penalty is None
+            assert config.presence_penalty is None
+            assert "penalty" not in str(config.model_dump(exclude_none=True))
+
+    async def test_regenerate_leaves_the_seed_out(self):
+        """The Regenerate button asks for a different reply, so the request it sends
+        through the view's `on_regenerate` callback carries no seed."""
+        ctx = _chat_ctx()
+        loop = AsyncMock(return_value=_loop_result())
+
+        with (
+            patch("discord_gemini.cogs.gemini.chat.keep_typing", AsyncMock()),
+            patch("discord_gemini.cogs.gemini.chat._run_agentic_loop", loop),
+            patch("discord_gemini.cogs.gemini.chat.ButtonView") as view_class,
+            patch.object(self.cog, "_log_cost"),
+        ):
+            await self.cog.chat.callback(self.cog, ctx=ctx, prompt="hello", seed=7)
+            on_regenerate = view_class.call_args.kwargs["on_regenerate"]
+
+            conversation = next(iter(self.cog.conversations.values()))
+            message = MagicMock()
+            message.author = conversation.params.conversation_starter
+            message.attachments = []
+            message.content = "hello"
+            message.stickers = []
+            message.channel = MagicMock()
+            message.reply = AsyncMock(return_value=MagicMock(id=555, edit=AsyncMock()))
+            await on_regenerate(message, conversation)
+
+        assert loop.await_count == 2
+        assert loop.await_args_list[0].args[3].seed == 7
+        assert loop.await_args_list[1].args[3].seed is None
+
+    async def test_seed_zero_is_sent_and_shown(self):
+        """0 is a valid seed: it reaches the request and the embed lists it."""
+        ctx = _chat_ctx()
+        loop = AsyncMock(return_value=_loop_result())
+
+        with (
+            patch("discord_gemini.cogs.gemini.chat.keep_typing", AsyncMock()),
+            patch("discord_gemini.cogs.gemini.chat._run_agentic_loop", loop),
+        ):
+            await self.cog.chat.callback(self.cog, ctx=ctx, prompt="hello", seed=0)
+
+        assert loop.await_args.args[3].seed == 0
+        description = ctx.send_followup.await_args_list[0].kwargs["embeds"][0].description
+        assert "**Seed:** 0\n" in description
 
     @pytest.mark.parametrize("model", ["gemini-4-neon", "gemini-4-hydrogen"])
     async def test_xhigh_thinking_reaches_the_request_on_neon_and_hydrogen(self, model):
@@ -822,8 +906,8 @@ class TestGeminiChatSearchBilling(AsyncGeminiCogTestCase):
 
         assert log_cost.call_args.kwargs["google_search_queries"] == 0
         assert log_cost.call_args.kwargs["google_maps_grounded"] is True
-        # 1M input @ $2.00/M + one Maps grounding charge @ $0.014, no Search charge.
-        assert log_cost.call_args.args[3] == pytest.approx(2.028)
+        # 1M input @ $4.00/M + two Maps queries @ $0.014, no Search charge.
+        assert log_cost.call_args.args[3] == pytest.approx(4.028)
         footer = ctx.send_followup.call_args.kwargs["embeds"][-1].description
         assert "search" not in footer
 

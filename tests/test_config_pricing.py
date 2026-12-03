@@ -17,8 +17,9 @@ def _reload_pricing():
 class TestPricingLoader:
     def test_bundled_yaml_loads_model_pricing(self):
         pricing = _reload_pricing()
-        # Rates through 2026-11-30; Google doubles them to 4.00 / 20.00 on 2026-12-01.
-        assert pricing.MODEL_PRICING["gemini-4-argon"] == (2.00, 10.00)
+        # Carbon and Argon share one rate.
+        assert pricing.MODEL_PRICING["gemini-4-carbon"] == (4.00, 20.00)
+        assert pricing.MODEL_PRICING["gemini-4-argon"] == (4.00, 20.00)
         # Neon and Hydrogen carry flat rates with no dated change.
         assert pricing.MODEL_PRICING["gemini-4-neon"] == (3.00, 15.00)
         assert pricing.MODEL_PRICING["gemini-4-hydrogen"] == (1.50, 7.50)
@@ -26,7 +27,9 @@ class TestPricingLoader:
         assert pricing.MODEL_PRICING["gemini-3.7-flash"] == (0.75, 3.75)
         assert pricing.MODEL_PRICING["gemini-3.6-flash"] == (0.75, 3.75)
         assert pricing.MODEL_PRICING["gemini-3.5-flash-lite"] == (0.30, 2.50)
-        assert pricing.MODEL_PRICING["gemini-2.5-pro"] == (1.25, 10.0)
+        # Routed: 2.5 Pro is served by 3.8 Flash, 2.5 Flash by 3.5 Flash-Lite.
+        assert pricing.MODEL_PRICING["gemini-2.5-pro"] == (0.75, 3.75)
+        assert pricing.MODEL_PRICING["gemini-2.5-flash"] == (0.30, 2.50)
         assert pricing.MODEL_PRICING["gemini-2.5-flash-lite"] == (0.10, 0.40)
 
     def test_image_pricing_preserves_none_key_for_default(self):
@@ -124,13 +127,15 @@ class TestPricingLoader:
 
     def test_cached_input_rates_match_the_live_page(self):
         pricing = _reload_pricing()
-        assert pricing.CACHED_INPUT_PRICING["gemini-4-argon"] == 0.10
+        assert pricing.CACHED_INPUT_PRICING["gemini-4-carbon"] == 0.20
+        assert pricing.CACHED_INPUT_PRICING["gemini-4-argon"] == 0.20
         assert pricing.CACHED_INPUT_PRICING["gemini-4-neon"] == 0.15
         assert pricing.CACHED_INPUT_PRICING["gemini-4-hydrogen"] == 0.075
         assert pricing.CACHED_INPUT_PRICING["gemini-3.8-flash"] == 0.075
         assert pricing.CACHED_INPUT_PRICING["gemini-3.7-flash"] == 0.075
         assert pricing.CACHED_INPUT_PRICING["gemini-3.1-pro-preview"] == 0.20
-        assert pricing.CACHED_INPUT_PRICING["gemini-2.5-pro"] == 0.125
+        assert pricing.CACHED_INPUT_PRICING["gemini-2.5-pro"] == 0.075
+        assert pricing.CACHED_INPUT_PRICING["gemini-2.5-flash"] == 0.03
         assert pricing.CACHED_INPUT_PRICING["gemini-2.5-flash-lite"] == 0.01
 
     def test_tts_and_maps_grounding(self):
@@ -204,11 +209,11 @@ class TestPricingLoader:
         assert pricing.UNKNOWN_VIDEO_TOKEN_TEXT_OUTPUT_PER_MILLION == 9.00
         assert pricing.UNKNOWN_TTS_MODEL_PRICING == (0.50, 10.00)
 
-    def test_omni_rows_bill_input_video_and_text_output_tokens(self):
-        """Pricing page: $1.50 input (text / image / video / audio), $9.00 (text) and
-        $17.50 (video) output per 1M tokens, output "including thinking tokens"."""
+    def test_routed_omni_1_1_row_bills_at_the_1_2_rates(self):
+        """Google routes gemini-omni-1.1-flash to gemini-omni-1.2-flash and bills it at
+        the 1.2 rates: $1.50 input, $9.00 (text) and $12.00 (video) output per 1M."""
         pricing = _reload_pricing()
-        assert pricing.VIDEO_TOKEN_PRICING["gemini-omni-1.1-flash"] == 17.50
+        assert pricing.VIDEO_TOKEN_PRICING["gemini-omni-1.1-flash"] == 12.00
         assert pricing.VIDEO_TOKEN_INPUT_PRICING["gemini-omni-1.1-flash"] == 1.50
         assert pricing.VIDEO_TOKEN_TEXT_OUTPUT_PRICING["gemini-omni-1.1-flash"] == 9.00
 

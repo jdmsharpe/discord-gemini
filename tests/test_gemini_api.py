@@ -21,6 +21,7 @@ from discord_gemini.cogs.gemini.command_options import (
     TTS_VOICE_CHOICES,
     VIDEO_RESOLUTION_CHOICES,
 )
+from discord_gemini.util import ChatCompletionParameters
 from tests.support import AsyncGeminiCogTestCase, build_mock_bot
 
 
@@ -108,7 +109,7 @@ def test_chat_command_default_model_param():
 
 
 def test_gemini_4_models_follow_google_order_after_the_default():
-    """Carbon (default), Neon, Hydrogen, then Argon; 13 chat models in all."""
+    """Carbon (default), Neon, Hydrogen, then Argon; 11 chat models in all."""
     values = [choice.value for choice in CHAT_MODEL_CHOICES]
     assert values[:4] == [
         "gemini-4-carbon",
@@ -116,7 +117,7 @@ def test_gemini_4_models_follow_google_order_after_the_default():
         "gemini-4-hydrogen",
         "gemini-4-argon",
     ]
-    assert len(values) == 13
+    assert len(values) == 11
     names = {choice.value: choice.name for choice in CHAT_MODEL_CHOICES}
     assert names["gemini-4-neon"] == "Gemini 4 Neon"
     assert names["gemini-4-hydrogen"] == "Gemini 4 Hydrogen"
@@ -139,6 +140,19 @@ def test_chat_sampling_options_carry_the_api_bounds():
     assert top_p.to_dict()["max_value"] == 1.0
 
 
+def test_chat_command_offers_no_penalty_option():
+    """Every chat model returns 400 "Penalty is not enabled for this model" on a
+    non-zero frequency or presence penalty, so `/gemini chat` offers neither; `seed`
+    is accepted and stays."""
+    names = [option.name for option in GeminiCog.chat.options]
+    assert not [name for name in names if "penalty" in name]
+    assert "seed" in names
+    callback_params = inspect.signature(GeminiCog.chat.callback).parameters
+    assert not [name for name in callback_params if "penalty" in name]
+    assert "frequency_penalty" not in ChatCompletionParameters.__dataclass_fields__
+    assert "presence_penalty" not in ChatCompletionParameters.__dataclass_fields__
+
+
 def test_thinking_level_option_offers_xhigh_within_discord_limits():
     option = _chat_option("thinking_level")
     assert [choice.value for choice in option.choices] == [
@@ -154,12 +168,16 @@ def test_thinking_level_option_offers_xhigh_within_discord_limits():
 
 
 def test_routed_aliases_are_off_the_chat_menu():
-    """Google routes gemini-3.7-flash to 3.8 Flash and gemini-3.5-flash to 3.6 Flash."""
+    """Google routes gemini-3.7-flash and gemini-2.5-pro to 3.8 Flash, gemini-3.5-flash
+    to 3.6 Flash and gemini-2.5-flash to 3.5 Flash-Lite."""
     values = [choice.value for choice in CHAT_MODEL_CHOICES]
-    assert "gemini-3.7-flash" not in values
-    assert "gemini-3.5-flash" not in values
+    for routed in ("gemini-3.7-flash", "gemini-3.5-flash", "gemini-2.5-pro", "gemini-2.5-flash"):
+        assert routed not in values
     assert "gemini-3.8-flash" in values
     assert "gemini-3.6-flash" in values
+    assert "gemini-3.5-flash-lite" in values
+    # 2.5 Flash-Lite is not deprecated and stays.
+    assert "gemini-2.5-flash-lite" in values
     assert len(values) == len(set(values))
 
 
@@ -253,8 +271,8 @@ class TestThinkingValidation:
     def test_rejects_every_level_on_gemini_2_5(self):
         """Gemini 2.5 400s on ANY level: 'Thinking level is not supported for this model'."""
         for model, level in (
-            ("gemini-2.5-pro", "low"),
-            ("gemini-2.5-flash", "minimal"),
+            ("gemini-2.5-flash-lite", "low"),
+            ("gemini-2.5-flash-lite", "minimal"),
             ("gemini-2.5-flash-lite", "high"),
         ):
             error = self._validate(model, level=level)
@@ -263,17 +281,12 @@ class TestThinkingValidation:
 
     def test_accepts_a_budget_on_gemini_2_5(self):
         """Budgets are the 2.5 control; the level guard must not swallow them."""
-        assert self._validate("gemini-2.5-flash", budget=2048) is None
-        assert self._validate("gemini-2.5-pro", budget=2048) is None
+        assert self._validate("gemini-2.5-flash-lite", budget=2048) is None
 
     def test_thinking_level_unsupported_set_is_exactly_the_2_5_family(self):
         from discord_gemini.util import THINKING_LEVEL_UNSUPPORTED_MODELS
 
-        assert {
-            "gemini-2.5-pro",
-            "gemini-2.5-flash",
-            "gemini-2.5-flash-lite",
-        } == THINKING_LEVEL_UNSUPPORTED_MODELS
+        assert {"gemini-2.5-flash-lite"} == THINKING_LEVEL_UNSUPPORTED_MODELS
         # Every 2.5 model in the picker is gated, and no Gemini 3 model is.
         for choice in CHAT_MODEL_CHOICES:
             gated = choice.value in THINKING_LEVEL_UNSUPPORTED_MODELS
