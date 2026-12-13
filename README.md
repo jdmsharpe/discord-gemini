@@ -26,7 +26,7 @@ A Discord bot for Google's Gemini API, built on Pycord 2.0. It provides chat, im
 - **Context caching:** Conversations above the model's cache minimum are cached (implicit caching only on Gemini 4), and cache hits are billed at the cached-input rate.
 - **Request storage:** Chat, image, speech and music requests are sent with `store=False`.
 - **Media generation:**
-  - **Images:** Generation and editing with Nano Banana 2.1 (default) and the Gemini Flash / Pro Image models, up to 4K.
+  - **Images:** Generation and editing with Nano Banana 3 (default), Nano Banana 2.1 and the Gemini Flash / Pro Image models, up to 4K.
   - **Video:** Gemini Omni 1.2 Flash (default) for text-to-video, image-to-video and first-to-last-frame clips, 360p to 4K, 3 to 15 seconds.
   - **Music:** Lyria 3.5 (default), Lyria 3 and Lyria RealTime.
   - **Text-to-speech:** Gemini 3.8 Flash TTS (default) with 25+ voices.
@@ -53,10 +53,10 @@ Start a conversation with a Gemini model.
 
 Generate an image from a prompt, or edit an attached image.
 
-- **`model`:** Gemini Nano Banana 2.1 (default), 3.1 Flash Image, 3.1 Flash Lite Image, 3.0 Pro Image, 2.5 Flash Image.
-- **`image_size`:** `512`, `1K`, `2K` or `4K`. 3.1 Flash Image takes all four, Nano Banana 2.1 and 3.0 Pro Image take `1K`–`4K`, and 3.1 Flash Lite Image and 2.5 Flash Image take `1K` only.
-- **`aspect_ratio`:** `1:1` (default), `3:4`, `4:3`, `9:16` or `16:9`. Nano Banana 2.1 and 3.1 Flash / Flash Lite Image also take `1:4`, `4:1`, `1:8` and `8:1`.
-- **`google_image_search`:** Ground the image with Google Search (Nano Banana 2.1 and 3.1 Flash Image only).
+- **`model`:** Gemini Nano Banana 3 (default), Nano Banana 2.1, 3.1 Flash Image, 3.1 Flash Lite Image, 3.0 Pro Image, 2.5 Flash Image.
+- **`image_size`:** `512`, `1K`, `2K` or `4K`. 3.1 Flash Image takes all four, Nano Banana 3, Nano Banana 2.1 and 3.0 Pro Image take `1K`–`4K`, and 3.1 Flash Lite Image and 2.5 Flash Image take `1K` only.
+- **`aspect_ratio`:** `1:1` (default), `3:4`, `4:3`, `9:16` or `16:9`. Nano Banana 3, Nano Banana 2.1 and 3.1 Flash / Flash Lite Image also take `1:4`, `4:1`, `1:8` and `8:1`.
+- **`google_image_search`:** Ground the image with Google Search (Nano Banana 3, Nano Banana 2.1 and 3.1 Flash Image only).
 - One image per request. For variations, run the command again with a different `seed`.
 - Images are attached as the API returned them. An image over the server's upload limit is re-encoded as JPEG to fit, which drops transparency.
 
