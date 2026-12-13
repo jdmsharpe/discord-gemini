@@ -1146,6 +1146,7 @@ class TestImagePricing:
     def test_pricing_contains_all_image_models(self):
         """Test that IMAGE_PRICING includes all image generation models."""
         expected_models = [
+            "gemini-nano-banana-3",
             "gemini-nano-banana-2.1",
             "gemini-3.1-flash-image",
             "gemini-3-pro-image",
@@ -1231,6 +1232,15 @@ class TestImagePricing:
         for size, price in (("1K", 0.0336), ("2K", 0.0504), ("4K", 0.113)):
             cost = calculate_image_cost("gemini-nano-banana-2.1", 1, image_size=size)
             assert cost == pytest.approx(price)
+
+    def test_calculate_image_cost_nano_banana_3_tiers(self):
+        """Nano Banana 3: 1K $0.0336, 2K $0.0504, 4K $0.113, and $7.50/M for text
+        and thinking output."""
+        for size, price in (("1K", 0.0336), ("2K", 0.0504), ("4K", 0.113)):
+            cost = calculate_image_cost("gemini-nano-banana-3", 1, image_size=size)
+            assert cost == pytest.approx(price)
+        thinking = calculate_image_cost("gemini-nano-banana-3", 0, text_output_tokens=1_000_000)
+        assert thinking == pytest.approx(7.50)
 
     def test_calculate_image_cost_bills_text_output_at_the_model_text_rate(self):
         """Thinking plus non-image candidate tokens bill at the image model's "text

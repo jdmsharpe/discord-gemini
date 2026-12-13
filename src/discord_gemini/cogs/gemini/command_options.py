@@ -41,6 +41,7 @@ RESEARCH_AGENT_CHOICES = [
 ]
 
 IMAGE_MODEL_CHOICES = [
+    OptionChoice(name="Gemini Nano Banana 3", value="gemini-nano-banana-3"),
     OptionChoice(name="Gemini Nano Banana 2.1", value="gemini-nano-banana-2.1"),
     OptionChoice(name="Gemini 3.1 Flash Image", value="gemini-3.1-flash-image"),
     OptionChoice(name="Gemini 3.1 Flash Lite Image", value="gemini-3.1-flash-lite-image"),
@@ -72,7 +73,7 @@ IMAGE_SIZE_CHOICES = [
     OptionChoice(name="512 (0.5K, Flash Image only)", value="512"),
     OptionChoice(name="1K", value="1K"),
     OptionChoice(name="2K", value="2K"),
-    OptionChoice(name="4K (Nano Banana 2.1, Flash Image, Pro)", value="4K"),
+    OptionChoice(name="4K (Nano Banana 3 / 2.1, Flash Image, Pro)", value="4K"),
 ]
 
 VIDEO_MODEL_CHOICES = [

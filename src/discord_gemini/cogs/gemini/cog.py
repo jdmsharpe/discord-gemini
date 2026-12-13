@@ -514,14 +514,14 @@ class GeminiCog(commands.Cog):
     @option("prompt", description="Prompt", required=True, type=str)
     @option(
         "model",
-        description="Gemini image model to use. (default: Gemini Nano Banana 2.1)",
+        description="Gemini image model to use. (default: Gemini Nano Banana 3)",
         required=False,
         choices=IMAGE_MODEL_CHOICES,
         type=str,
     )
     @option(
         "aspect_ratio",
-        description="Aspect ratio; 1:4, 4:1, 1:8, 8:1 need Nano Banana 2.1, 3.1 Flash or 3.1 Flash Lite. (default: 1:1)",
+        description="1:4, 4:1, 1:8, 8:1 need Nano Banana 3 or 2.1, 3.1 Flash or 3.1 Flash Lite. (default: 1:1)",
         required=False,
         choices=IMAGE_ASPECT_RATIO_CHOICES,
         type=str,
@@ -547,7 +547,7 @@ class GeminiCog(commands.Cog):
     )
     @option(
         "google_image_search",
-        description="(Nano Banana 2.1 and 3.1 Flash Image only) Ground the image with Google Search. (default: False)",
+        description="Google Search grounding; Nano Banana 3, Nano Banana 2.1 and 3.1 Flash Image only. (default: False)",
         required=False,
         type=bool,
     )
@@ -555,7 +555,7 @@ class GeminiCog(commands.Cog):
         self,
         ctx: ApplicationContext,
         prompt: str,
-        model: str = "gemini-nano-banana-2.1",
+        model: str = "gemini-nano-banana-3",
         aspect_ratio: str = "1:1",
         attachment: Attachment | None = None,
         seed: int | None = None,

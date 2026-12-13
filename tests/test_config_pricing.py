@@ -66,11 +66,26 @@ class TestPricingLoader:
         assert size_prices["4k"] == 0.113
         assert set(size_prices) == {None, "default", "1k", "2k", "4k"}
 
+    def test_nano_banana_3_pricing_has_no_512_or_8k_tier(self):
+        """Nano Banana 3: $1.50/M input, $7.50/M text and thinking output, images at
+        $30/M IMAGE tokens: 1K $0.0336, 2K $0.0504, 4K $0.113. 512 is a 400, and the
+        page's 8K size is not offered, so neither has a tier."""
+        pricing = _reload_pricing()
+        input_rate, size_prices = pricing.IMAGE_PRICING["gemini-nano-banana-3"]
+        assert input_rate == 1.50
+        assert pricing.IMAGE_TEXT_OUTPUT_PRICING["gemini-nano-banana-3"] == 7.50
+        assert size_prices[None] == 0.0336
+        assert size_prices["1k"] == 0.0336
+        assert size_prices["2k"] == 0.0504
+        assert size_prices["4k"] == 0.113
+        assert set(size_prices) == {None, "default", "1k", "2k", "4k"}
+
     def test_every_image_row_declares_its_text_and_thinking_output_rate(self):
         """The pricing page's "text and thinking" output rate per image model; a row
         without one would bill thinking and text tokens at 0."""
         pricing = _reload_pricing()
         assert pricing.IMAGE_TEXT_OUTPUT_PRICING == {
+            "gemini-nano-banana-3": 7.50,
             "gemini-nano-banana-2.1": 7.50,
             "gemini-3.1-flash-image": 3.00,
             "gemini-3.1-flash-lite-image": 1.50,
@@ -187,7 +202,8 @@ class TestPricingLoader:
         assert cost("gemini-4-argon", 3, 1) == pytest.approx(0.042)
         assert cost("gemini-4-neon", 3, 1) == pytest.approx(0.042)
         assert cost("gemini-4-hydrogen", 3, 1) == pytest.approx(0.042)
-        # Nano Banana 2.1 shares the Gemini 3.x per-query rate.
+        # Nano Banana 3 and 2.1 share the Gemini 3.x per-query rate.
+        assert cost("gemini-nano-banana-3", 2, 1) == pytest.approx(0.028)
         assert cost("gemini-nano-banana-2.1", 2, 1) == pytest.approx(0.028)
         # Per grounded prompt on Gemini 2.5, whatever the query count.
         assert cost("gemini-2.5-pro", 5, 1) == pytest.approx(0.035)

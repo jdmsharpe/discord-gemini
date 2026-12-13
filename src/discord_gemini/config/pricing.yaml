@@ -2,13 +2,13 @@
 #
 # Canonical source: https://ai.google.dev/pricing
 # Cross-referenced against: https://github.com/pydantic/genai-prices/blob/main/prices/providers/google.yml
-# Last-verified: 2026-12-02 (every row re-verified against the live page, with
+# Last-verified: 2026-12-12 (every row re-verified against the live page, with
 # two exceptions. The routed chat ids the page no longer lists carry the rates of
 # the models Google routes them to: gemini-3.7-flash -> gemini-3.8-flash,
 # gemini-3.5-flash -> gemini-3.6-flash, gemini-2.5-pro -> gemini-3.8-flash and
-# gemini-2.5-flash -> gemini-3.5-flash-lite. gemini-omni-1.1-flash is still listed
-# at $17.50 video output, but Google bills it at gemini-omni-1.2-flash rates from
-# 2026-12-03, so its row carries the 1.2 rates.)
+# gemini-2.5-flash -> gemini-3.5-flash-lite. gemini-omni-1.1-flash is no longer
+# listed; Google bills it at gemini-omni-1.2-flash rates since 2026-12-10, so its
+# row carries the 1.2 rates.)
 #
 # Chat-model prices are USD per million tokens. Thinking tokens are billed at
 # the output-token rate. Cache hits (usage_metadata.cached_content_token_count)
@@ -74,10 +74,23 @@ models:
 # page's "text and thinking" output rate: it bills the response's thinking tokens
 # and its non-image candidate tokens, which the per-image price does not cover.
 image_generation:
-  # GA 2026-10-06, default image model; the deprecations page names it the
+  # GA 2026-12-08, default image model; the deprecations page names it the
   # replacement for gemini-3.1-flash-image. Images are $30/MTok of IMAGE tokens:
-  # 1K = 1,120, 2K = 1,680, 4K = 3,780 tokens. 512 is a 400 ("Image size 512 is
-  # not supported for this model"), so no 512 tier exists.
+  # 1K = 1,120 tokens (live probe 2026-12-12, 1:1 and 8:1 alike), 2K = $0.0504 and
+  # 4K = $0.113 per the pricing page, the same as Nano Banana 2.1. 512 is a 400
+  # ("Image size 512 is not supported for this model"), so no 512 tier exists. The
+  # page's 8K tier ($0.3402) is not offered, so it has no row.
+  gemini-nano-banana-3:
+    input_per_million: 1.50
+    text_output_per_million: 7.50
+    per_image_by_size:
+      default: 0.0336
+      1k: 0.0336
+      2k: 0.0504
+      4k: 0.113
+  # GA 2026-10-06; selectable, not the default. Images are $30/MTok of IMAGE tokens:
+  # 1K = 1,120, 2K = 1,680, 4K = 3,780 tokens. 512 is a 400 ("Image size 512 is not
+  # supported for this model"), so no 512 tier exists.
   gemini-nano-banana-2.1:
     input_per_million: 1.50
     text_output_per_million: 7.50
@@ -88,7 +101,7 @@ image_generation:
       4k: 0.113
   # GA ids (replaced the -preview ids on 2026-05-28; previews discontinue 2026-06-25).
   # gemini-3.1-flash-image is deprecated with no shutdown date (replacement
-  # gemini-nano-banana-2.1).
+  # gemini-nano-banana-3).
   # 512 (747 IMAGE tokens = $0.045) and 4K (2,520 tokens = $0.151, "$0.151 per 4K
   # image" on the pricing page) verified by live probe 2026-08-28.
   gemini-3.1-flash-image:
@@ -211,7 +224,7 @@ tools:
     per_query_by_model_prefix:
       gemini-4:   0.014  # the Gemini 3 rate covers "Gemini 3 and newer models"
       gemini-3:   0.014
-      # Nano Banana 2.1 shares the Gemini 3.x per-query rate and free allowance.
+      # Nano Banana 3 and 2.1 share the Gemini 3.x per-query rate and free allowance.
       gemini-nano-banana: 0.014
     per_prompt_by_model_prefix:
       gemini-2.5: 0.035

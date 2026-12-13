@@ -453,6 +453,7 @@ class TestImageSizeValidation:
             ("gemini-3.1-flash-lite-image", "512"),
             ("gemini-3-pro-image", "512"),
             ("gemini-nano-banana-2.1", "512"),
+            ("gemini-nano-banana-3", "512"),
         ],
     )
     def test_rejects_sizes_the_api_400s_on_verbatim(self, model, size):
@@ -471,6 +472,8 @@ class TestImageSizeValidation:
             ("gemini-3-pro-image", "2K"),
             ("gemini-nano-banana-2.1", "2K"),
             ("gemini-nano-banana-2.1", "4K"),
+            ("gemini-nano-banana-3", "2K"),
+            ("gemini-nano-banana-3", "4K"),
         ],
     )
     def test_accepts_sizes_the_api_rendered(self, model, size):
@@ -482,6 +485,7 @@ class TestImageSizeValidation:
         from discord_gemini.cogs.gemini.image import IMAGE_SUPPORTED_SIZES
 
         assert {
+            "gemini-nano-banana-3": {"1k", "2k", "4k"},
             "gemini-nano-banana-2.1": {"1k", "2k", "4k"},
             "gemini-2.5-flash-image": {"1k"},
             "gemini-3.1-flash-image": {"512", "1k", "2k", "4k"},
@@ -527,9 +531,11 @@ class TestImageAspectRatioValidation:
     ratios: at 1K, `1:4` 512x2064, `4:1` 2064x512, `1:8` 352x2928, and `8:1` 2928x352
     on Flash and Flash Lite; Nano Banana 2.1 `8:1` was requested at 2K (5856x704,
     1,680 IMAGE tokens) and 4K (11712x1408, 3,780), and 3.1 Flash Image `8:1` at 512
-    (1456x176, 747) and 4K (11712x1408, 2,520). 3.0 Pro Image and 2.5 Flash Image
-    returned 400 "Aspect ratio X is not supported for this model" for each of the four.
-    Every accepted wide ratio billed the IMAGE tokens of a square image of its size.
+    (1456x176, 747) and 4K (11712x1408, 2,520). Nano Banana 3 rendered `8:1` at 1K
+    (2816x352, 1,120); its other wide ratios are documented, not requested. 3.0 Pro
+    Image and 2.5 Flash Image returned 400 "Aspect ratio X is not supported for this
+    model" for each of the four. Every accepted wide ratio billed the IMAGE tokens of a
+    square image of its size.
     """
 
     STANDARD = frozenset({"1:1", "3:4", "4:3", "9:16", "16:9"})
@@ -546,6 +552,7 @@ class TestImageAspectRatioValidation:
 
         wide = self.STANDARD | self.WIDE
         assert {
+            "gemini-nano-banana-3": wide,
             "gemini-nano-banana-2.1": wide,
             "gemini-2.5-flash-image": self.STANDARD,
             "gemini-3.1-flash-image": wide,
@@ -572,7 +579,12 @@ class TestImageAspectRatioValidation:
 
     @pytest.mark.parametrize(
         "model",
-        ["gemini-nano-banana-2.1", "gemini-3.1-flash-image", "gemini-3.1-flash-lite-image"],
+        [
+            "gemini-nano-banana-3",
+            "gemini-nano-banana-2.1",
+            "gemini-3.1-flash-image",
+            "gemini-3.1-flash-lite-image",
+        ],
     )
     @pytest.mark.parametrize("ratio", ["1:4", "4:1", "1:8", "8:1", "16:9"])
     def test_accepts_wide_ratios_on_the_models_that_render_them(self, model, ratio):
@@ -634,7 +646,7 @@ class TestImageAspectRatioValidation:
         media = next(command for command in cog.get_commands() if command.name == "gemini-media")
         image = next(command for command in media.subcommands if command.name == "image")
         option = next(option for option in image.options if option.name == "aspect_ratio")
-        assert "Nano Banana 2.1, 3.1 Flash or 3.1 Flash Lite" in option.description
+        assert "Nano Banana 3 or 2.1, 3.1 Flash or 3.1 Flash Lite" in option.description
 
 
 class TestImageAspectRatioCommand(AsyncGeminiCogTestCase):
@@ -679,6 +691,33 @@ class TestImageAspectRatioCommand(AsyncGeminiCogTestCase):
         assert config.image_config.aspect_ratio == "8:1"
 
 
+def test_nano_banana_3_is_the_image_default_and_first_on_the_menu():
+    """The `/gemini-media image` default is Nano Banana 3, listed first; Nano Banana
+    2.1 stays selectable. Nano Banana 3 is in every per-model image table."""
+    from discord_gemini.cogs.gemini.image import (
+        IMAGE_SEARCH_GROUNDING_MODELS,
+        IMAGE_SUPPORTED_ASPECT_RATIOS,
+        IMAGE_SUPPORTED_SIZES,
+    )
+
+    cog = GeminiCog(bot=build_mock_bot())
+    media = next(command for command in cog.get_commands() if command.name == "gemini-media")
+    image = next(command for command in media.subcommands if command.name == "image")
+    option = next(option for option in image.options if option.name == "model")
+    assert option.default == "gemini-nano-banana-3"
+    assert [choice.value for choice in IMAGE_MODEL_CHOICES] == [
+        "gemini-nano-banana-3",
+        "gemini-nano-banana-2.1",
+        "gemini-3.1-flash-image",
+        "gemini-3.1-flash-lite-image",
+        "gemini-3-pro-image",
+        "gemini-2.5-flash-image",
+    ]
+    assert IMAGE_SUPPORTED_SIZES["gemini-nano-banana-3"] == {"1k", "2k", "4k"}
+    assert {"1:4", "4:1", "1:8", "8:1"} <= IMAGE_SUPPORTED_ASPECT_RATIOS["gemini-nano-banana-3"]
+    assert "gemini-nano-banana-3" in IMAGE_SEARCH_GROUNDING_MODELS
+
+
 def test_critical_choice_values_present():
     assert any(choice.value == "gemini-4-argon" for choice in CHAT_MODEL_CHOICES)
     assert any(choice.value == "gemini-4-neon" for choice in CHAT_MODEL_CHOICES)
@@ -687,6 +726,7 @@ def test_critical_choice_values_present():
     assert any(choice.value == "gemini-3.6-flash" for choice in CHAT_MODEL_CHOICES)
     assert any(choice.value == "gemini-3.5-flash-lite" for choice in CHAT_MODEL_CHOICES)
     assert any(choice.value == "gemini-3.1-pro-preview" for choice in CHAT_MODEL_CHOICES)
+    assert any(choice.value == "gemini-nano-banana-3" for choice in IMAGE_MODEL_CHOICES)
     assert any(choice.value == "gemini-nano-banana-2.1" for choice in IMAGE_MODEL_CHOICES)
     assert any(choice.value == "gemini-3.1-flash-image" for choice in IMAGE_MODEL_CHOICES)
     assert any(choice.value == "gemini-3.1-flash-lite-image" for choice in IMAGE_MODEL_CHOICES)
@@ -1051,13 +1091,12 @@ class TestGeminiImageGeneration(AsyncGeminiCogTestCase):
         assert tool.google_search.search_types.image_search is not None
         assert tool.google_search.search_types.web_search is not None
 
-    async def test_generate_image_with_gemini_image_search_on_nano_banana(self):
-        """Nano Banana 2.1 takes the same Google Search tool (web plus image search)."""
+    @pytest.mark.parametrize("model", ["gemini-nano-banana-3", "gemini-nano-banana-2.1"])
+    async def test_generate_image_with_gemini_image_search_on_nano_banana(self, model):
+        """Nano Banana 3 and 2.1 take the same Google Search tool (web plus image search)."""
         from discord_gemini.util import ImageGenerationParameters
 
-        params = ImageGenerationParameters(
-            prompt="A cat", model="gemini-nano-banana-2.1", google_image_search=True
-        )
+        params = ImageGenerationParameters(prompt="A cat", model=model, google_image_search=True)
         mock_response = MagicMock()
         mock_response.candidates = []
         self.cog.client.aio.models.generate_content = AsyncMock(return_value=mock_response)
@@ -1166,7 +1205,7 @@ class TestGeminiImageGeneration(AsyncGeminiCogTestCase):
     async def test_image_command_bills_and_labels_search_queries(self):
         """Google Image Search grounding bills each web or image search query the
         response reports at the Gemini 3 rate ($0.014), on top of the image price.
-        The command's default model is gemini-nano-banana-2.1."""
+        The command's default model is gemini-nano-banana-3."""
         part = SimpleNamespace(
             text=None,
             inline_data=SimpleNamespace(data=_encoded_image("PNG"), mime_type="image/png"),
@@ -1206,7 +1245,7 @@ class TestGeminiImageGeneration(AsyncGeminiCogTestCase):
         for file in send_kwargs.get("files", []):
             file.close()
         # One 1K image @ $0.0336 + 3 search queries @ $0.014
-        assert log_cost.call_args.args[2] == "gemini-nano-banana-2.1"
+        assert log_cost.call_args.args[2] == "gemini-nano-banana-3"
         assert log_cost.call_args.args[3] == pytest.approx(0.0756)
         assert log_cost.call_args.kwargs["google_search_queries"] == 3
         footer = send_kwargs["embeds"][-1].description
@@ -1214,9 +1253,10 @@ class TestGeminiImageGeneration(AsyncGeminiCogTestCase):
 
     async def test_image_command_bills_text_and_thinking_output(self):
         """Thinking tokens and non-image candidate tokens are billed at the model's
-        "text and thinking" rate in addition to the per-image price. The usage is a 2K
-        gemini-nano-banana-2.1 response: 14 prompt tokens @ $1.50/M, one 2K image
-        @ $0.0504, and 295 + 858 tokens @ $7.50/M."""
+        "text and thinking" rate in addition to the per-image price. The usage is from a 2K
+        gemini-nano-banana-2.1 response, billed here as the default
+        gemini-nano-banana-3, whose rates are the same: 14 prompt tokens @ $1.50/M, one
+        2K image @ $0.0504, and 295 + 858 tokens @ $7.50/M."""
         part = SimpleNamespace(
             text=None,
             inline_data=SimpleNamespace(data=_encoded_image("JPEG"), mime_type="image/jpeg"),
@@ -1253,6 +1293,46 @@ class TestGeminiImageGeneration(AsyncGeminiCogTestCase):
         assert log_cost.call_args.kwargs["thinking_tokens"] == 858
         footer = send_kwargs["embeds"][-1].description
         assert footer == "$0.0591 · 14 in / 2.8k out (858 thinking) · 1 image · $0.06 today"
+
+    async def test_default_command_sends_nano_banana_3_and_bills_its_1k_response(self):
+        """With every option blank the request goes to gemini-nano-banana-3. The usage
+        is a live 1K 1:1 Nano Banana 3 response: 11 prompt tokens @ $1.50/M, one 1K
+        image (1,120 IMAGE tokens) @ $0.0336, and 586 thinking tokens @ $7.50/M."""
+        part = SimpleNamespace(
+            text=None,
+            inline_data=SimpleNamespace(data=_encoded_image("JPEG"), mime_type="image/jpeg"),
+        )
+        response = SimpleNamespace(
+            candidates=[SimpleNamespace(content=SimpleNamespace(parts=[part]))],
+            usage_metadata=SimpleNamespace(
+                prompt_token_count=11,
+                candidates_token_count=1_120,
+                candidates_tokens_details=[SimpleNamespace(modality="IMAGE", token_count=1_120)],
+                thoughts_token_count=586,
+            ),
+        )
+        self.cog.client.aio.models.generate_content = AsyncMock(return_value=response)
+        ctx = AsyncMock()
+        ctx.author = MagicMock()
+        ctx.author.id = 111
+        ctx.defer = AsyncMock()
+        ctx.send_followup = AsyncMock()
+
+        with (
+            patch("discord_gemini.cogs.gemini.image.SHOW_COST_EMBEDS", True),
+            patch.object(self.cog, "_log_cost") as log_cost,
+        ):
+            await self.cog.image.callback(self.cog, ctx=ctx, prompt="A red apple")
+
+        send_kwargs = ctx.send_followup.call_args.kwargs
+        for file in send_kwargs.get("files", []):
+            file.close()
+        request = self.cog.client.aio.models.generate_content.call_args.kwargs
+        assert request["model"] == "gemini-nano-banana-3"
+        assert log_cost.call_args.args[2] == "gemini-nano-banana-3"
+        assert log_cost.call_args.args[3] == pytest.approx(0.0380115)
+        footer = send_kwargs["embeds"][-1].description
+        assert footer == "$0.0380 · 11 in / 1.7k out (586 thinking) · 1 image · $0.04 today"
 
 
 def _encoded_image(fmt: str) -> bytes:
@@ -1319,6 +1399,7 @@ class TestGeminiImageDelivery(AsyncGeminiCogTestCase):
     @pytest.mark.parametrize(
         ("model", "shown"),
         [
+            ("gemini-nano-banana-3", True),
             ("gemini-nano-banana-2.1", True),
             ("gemini-3.1-flash-image", True),
             ("gemini-3-pro-image", False),

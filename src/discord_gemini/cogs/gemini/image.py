@@ -30,7 +30,10 @@ if TYPE_CHECKING:
 # 4K, 512, 512P, 512PX."). Gemini 2.5 accepts a `4K` field but still returns a
 # 1024x1024 image, so only its truthful fixed-size `1K` option is allowed. Nano
 # Banana 2.1 400s on `512` with the same message and renders `1K`, `2K` and `4K`.
+# Nano Banana 3 also 400s on `512` with that message; it renders `1K`, `2K` and `4K`,
+# and its documented `8K` size is not offered.
 IMAGE_SUPPORTED_SIZES: dict[str, frozenset[str]] = {
+    "gemini-nano-banana-3": frozenset({"1k", "2k", "4k"}),
     "gemini-nano-banana-2.1": frozenset({"1k", "2k", "4k"}),
     "gemini-2.5-flash-image": frozenset({"1k"}),
     "gemini-3.1-flash-image": frozenset({"512", "1k", "2k", "4k"}),
@@ -41,15 +44,16 @@ _IMAGE_SIZE_DISPLAY_ORDER = ("512", "1k", "2k", "4k")
 
 # `aspect_ratio` values each model accepts. Every model takes the five standard
 # ratios; the tall and wide ratios `1:4`, `4:1`, `1:8` and `8:1` are accepted on
-# Nano Banana 2.1, 3.1 Flash Image and 3.1 Flash Lite Image (at 1K they render `1:4`
-# as 512x2064, `4:1` as 2064x512 and `1:8` as 352x2928; `8:1` renders as 1456x176 at
-# 512, 2928x352 at 1K on Flash and Flash Lite, 5856x704 at 2K and 11712x1408 at 4K),
-# and each is billed the image tokens of a square image of the same size. 3.0 Pro
-# Image and 2.5 Flash Image return 400 "Aspect ratio X is not supported for this
-# model" for each of the four.
+# Nano Banana 3, Nano Banana 2.1, 3.1 Flash Image and 3.1 Flash Lite Image. At 1K,
+# Nano Banana 2.1, Flash and Flash Lite render `1:4` as 512x2064, `4:1` as 2064x512
+# and `1:8` as 352x2928. `8:1` renders as 1456x176 at 512, 2928x352 at 1K on Flash and
+# Flash Lite, 2816x352 at 1K on Nano Banana 3, 5856x704 at 2K and 11712x1408 at 4K.
+# Each is billed the image tokens of a square image of the same size. 3.0 Pro Image and 2.5 Flash Image return 400
+# "Aspect ratio X is not supported for this model" for each of the four.
 _STANDARD_IMAGE_ASPECT_RATIOS = frozenset({"1:1", "3:4", "4:3", "9:16", "16:9"})
 _WIDE_IMAGE_ASPECT_RATIOS = _STANDARD_IMAGE_ASPECT_RATIOS | {"1:4", "4:1", "1:8", "8:1"}
 IMAGE_SUPPORTED_ASPECT_RATIOS: dict[str, frozenset[str]] = {
+    "gemini-nano-banana-3": _WIDE_IMAGE_ASPECT_RATIOS,
     "gemini-nano-banana-2.1": _WIDE_IMAGE_ASPECT_RATIOS,
     "gemini-2.5-flash-image": _STANDARD_IMAGE_ASPECT_RATIOS,
     "gemini-3.1-flash-image": _WIDE_IMAGE_ASPECT_RATIOS,
@@ -70,7 +74,9 @@ _IMAGE_ASPECT_RATIO_DISPLAY_ORDER = (
 
 # Models that take the `google_image_search` option's Google Search tool (web plus
 # image search); the option is ignored for every other model.
-IMAGE_SEARCH_GROUNDING_MODELS = frozenset({"gemini-nano-banana-2.1", "gemini-3.1-flash-image"})
+IMAGE_SEARCH_GROUNDING_MODELS = frozenset(
+    {"gemini-nano-banana-3", "gemini-nano-banana-2.1", "gemini-3.1-flash-image"}
+)
 
 # Discord renders these inline as-is, so the API's original bytes are attached
 # unchanged; anything else is re-encoded to PNG. Re-encoding the probe's 4K JPEGs to
